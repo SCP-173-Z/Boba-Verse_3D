@@ -8,6 +8,8 @@ struct ObjectState {
     float x, y, z;
     float rx, ry, rz;
     float scale;
+    float initX, initY, initZ;
+    float initRX, initRY, initRZ;
 };
 
 struct Color3 {
@@ -31,10 +33,10 @@ struct Theme {
 };
 
 ObjectState objects[3] = {
-    //  {      x,     y,    z,     rx,     ry,   rz, scale}
-        { -1.85f, 0.05f, 0.0f,  12.0f, -18.0f, 0.0f,  1.0f}, // Boba Cup
-        {  0.00f, 0.05f, 0.0f,  25.0f,  10.0f, 0.0f,  1.0f}, // Donut
-        {  1.85f, 0.05f, 0.0f,  10.0f, -25.0f, 0.0f,  1.0f}  // Retro Console
+    //  {      x,     y,    z,     rx,     ry,   rz, scale,  initX, initY, initZ, initRX, initRY, initRZ}
+        { -1.85f, 0.05f, 0.0f,  12.0f, -18.0f, 0.0f,  1.0f, -1.85f, 0.05f,  0.0f,  12.0f, -18.0f,   0.0f}, // Boba Cup
+        {  0.00f, 0.05f, 0.0f,  25.0f,  10.0f, 0.0f,  1.0f,  0.00f, 0.05f,  0.0f,  25.0f,  10.0f,   0.0f}, // Donut
+        {  1.85f, 0.05f, 0.0f,  10.0f, -25.0f, 0.0f,  1.0f,  1.85f, 0.05f,  0.0f,  10.0f, -25.0f,   0.0f}  // Retro Console
 };
 int activeObject = -1;
 
@@ -65,6 +67,52 @@ bool isWireframe = false;
 
 int winWidth = 1080;
 int winHeight = 680;
+
+void resetObject(int i) {
+    objects[i].x = objects[i].initX;
+    objects[i].y = objects[i].initY;
+    objects[i].z = objects[i].initZ;
+    objects[i].rx = objects[i].initRX;
+    objects[i].ry = objects[i].initRY;
+    objects[i].rz = objects[i].initRZ;
+    objects[i].scale = 1.0f;
+}
+
+void resetAllObjects() {
+    for (int i = 0; i < 3; i++) {
+        resetObject(i);
+    }
+}
+
+void applyTranslation(float dx, float dy, float dz) {
+    for (int i = 0; i < 3; i++) {
+        if (activeObject == 0 || activeObject == i + 1) {
+            objects[i].x += dx;
+            objects[i].y += dy;
+            objects[i].z += dz;
+        }
+    }
+}
+
+void applyRotation(float drx, float dry, float drz) {
+    for (int i = 0; i < 3; i++) {
+        if (activeObject == 0 || activeObject == i + 1) {
+            objects[i].rx += drx;
+            objects[i].ry += dry;
+            objects[i].rz += drz;
+        }
+    }
+}
+
+void applyScale(float ds) {
+    for (int i = 0; i < 3; i++) {
+        if (activeObject == 0 || activeObject == i + 1) {
+            objects[i].scale += ds;
+            if (objects[i].scale <= 0.25f) objects[i].scale = 0.25f;
+            if (objects[i].scale >= 2.0f) objects[i].scale = 2.0f;
+        }
+    }
+}
 
 void drawFloorPlatform() {
     const Theme& t = themes[currentTheme];
@@ -322,15 +370,15 @@ void drawTextOverlay() {
     glBegin(GL_QUADS);
     glVertex2f(14.0f, (float)winHeight - 14.0f);
     glVertex2f(420.0f, (float)winHeight - 14.0f);
-    glVertex2f(420.0f, (float)winHeight - 72.0f);
-    glVertex2f(14.0f, (float)winHeight - 72.0f);
+    glVertex2f(420.0f, (float)winHeight - 92.0f);
+    glVertex2f(14.0f, (float)winHeight - 92.0f);
     glEnd();
 
     glBegin(GL_QUADS);
-    glVertex2f(14.0f, 14.0f);
-    glVertex2f((float)winWidth - 14.0f, 14.0f);
-    glVertex2f((float)winWidth - 14.0f, 72.0f);
-    glVertex2f(14.0f, 72.0f);
+    glVertex2f(14.0f, 10.0f);
+    glVertex2f((float)winWidth - 14.0f, 10.0f);
+    glVertex2f((float)winWidth - 14.0f, 100.0f);
+    glVertex2f(14.0f, 100.0f);
     glEnd();
     glDisable(GL_BLEND);
 
@@ -358,15 +406,28 @@ void drawTextOverlay() {
         activeLabel = "None";
     }
     char currentObject[128];
-    strcpy_s(currentObject, "Objek 3D: ");
+    strcpy_s(currentObject, "Selected Object: ");
     strcat_s(currentObject, activeLabel);
 
     glColor3f(0.92f, 0.86f, 1.0f);
-    drawBitmapText(26.0f, 48.0f, currentObject, GLUT_BITMAP_HELVETICA_12);
+    drawBitmapText(26.0f, (float)winHeight - 80.0f, currentObject, GLUT_BITMAP_HELVETICA_12);
 
     glColor3f(0.92f, 0.86f, 1.0f);
-    drawBitmapText(26.0f, 27.0f,
-        "Controls: 1/2/3 - Select object, P - Select all objects, 0 - Unselect",
+    drawBitmapText(26.0f, 80.0f, "Controls: ", GLUT_BITMAP_HELVETICA_12);
+
+    glColor3f(0.92f, 0.86f, 1.0f);
+    drawBitmapText(26.0f, 60.0f,
+        "1/2/3 - Select object, P - Select all objects, 0 - Unselect, R - Reset selected object, HOME - Reset all objects, ESC - Exit Program",
+        GLUT_BITMAP_HELVETICA_12);
+
+    glColor3f(0.92f, 0.86f, 1.0f);
+    drawBitmapText(26.0f, 40.0f,
+        "W/S - Move Up/Down, A/D - Move Left/Right, Z/X - Forward/Backward, UP/DOWN ARROW - Rotate X, LEFT/RIGHT ARROW - Rotate Y, Q/E - Rotate Z",
+        GLUT_BITMAP_HELVETICA_12);
+
+    glColor3f(0.92f, 0.86f, 1.0f);
+    drawBitmapText(26.0f, 20.0f,
+        "+/- or PgUp/PgDn - Scale up/down",
         GLUT_BITMAP_HELVETICA_12);
 
     glPopMatrix();
@@ -432,6 +493,10 @@ void reshape(int w, int h) {
 }
 
 void keyboard(unsigned char key, int x, int y) {
+    const float moveStep = 0.15f;
+    const float rotateStep = 8.0f;
+    const float scaleStep = 0.05f;
+
     switch (key) {
     case '0':
         activeObject = -1;
@@ -450,8 +515,91 @@ void keyboard(unsigned char key, int x, int y) {
         activeObject = 0;
         break;
 
+    case 'w':
+    case 'W':
+        applyTranslation(0.0f, moveStep, 0.0f);
+        break;
+    case 's':
+    case 'S':
+        applyTranslation(0.0f, -moveStep, 0.0f);
+        break;
+    case 'a':
+    case 'A':
+        applyTranslation(-moveStep, 0.0f, 0.0f);
+        break;
+    case 'd':
+    case 'D':
+        applyTranslation(moveStep, 0.0f, 0.0f);
+        break;
+    case 'z':
+    case 'Z':
+        applyTranslation(0.0f, 0.0f, moveStep);
+        break;
+    case 'x':
+    case 'X':
+        applyTranslation(0.0f, 0.0f, -moveStep);
+        break;
+
+    case 'q':
+    case 'Q':
+        applyRotation(0.0f, 0.0f, rotateStep);
+        break;
+    case 'e':
+    case 'E':
+        applyRotation(0.0f, 0.0f, -rotateStep);
+        break;
+
+    case '=':
+    case '+':
+        applyScale(scaleStep);
+        break;
+    case '-':
+    case '_':
+        applyScale(-scaleStep);
+        break;
+
+    case 'r':
+    case 'R':
+        if (activeObject == 0) resetAllObjects();
+        else if (activeObject != -1) resetObject(activeObject - 1);
+        break;
+
     case 27:
         std::exit(0);
+        break;
+    }
+
+    glutPostRedisplay();
+}
+
+void specialKey(int key, int x, int y) {
+    const float rotateStep = 8.0f;
+    const float scaleStep = 0.05f;
+
+    switch (key) {
+    case GLUT_KEY_UP:
+        applyRotation(-rotateStep, 0.0f, 0.0f);
+        break;
+    case GLUT_KEY_DOWN:
+        applyRotation(rotateStep, 0.0f, 0.0f);
+        break;
+    case GLUT_KEY_LEFT:
+        applyRotation(0.0f, -rotateStep, 0.0f);
+        break;
+    case GLUT_KEY_RIGHT:
+        applyRotation(0.0f, rotateStep, 0.0f);
+        break;
+
+    case GLUT_KEY_PAGE_UP:
+        applyScale(scaleStep);
+        break;
+    case GLUT_KEY_PAGE_DOWN:
+        applyScale(-scaleStep);
+        break;
+
+    case GLUT_KEY_HOME:
+        resetAllObjects();
+        activeObject = -1;
         break;
     }
 
@@ -496,6 +644,7 @@ int main(int argc, char** argv) {
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
     glutKeyboardFunc(keyboard);
+    glutSpecialFunc(specialKey);
 
     glutMainLoop();
     return 0;
