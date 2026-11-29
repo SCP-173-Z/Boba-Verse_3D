@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 struct ObjectState {
     float x, y, z;
@@ -64,6 +65,9 @@ Theme themes[THEME_COUNT] = {
 };
 
 bool isWireframe = false;
+bool isPaused = false;
+float animTime = 0.0f;
+int lastElapsedMs = 0;
 
 int winWidth = 1080;
 int winHeight = 680;
@@ -339,6 +343,12 @@ void drawActiveMarker() {
     glutWireCube(1.05);
     glPopMatrix();
 
+    glPushMatrix();
+    glTranslatef(0.0f, -0.60f, 0.0f);
+    glRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    glutWireTorus(0.02, 0.58, 8, 24);
+    glPopMatrix();
+
     glEnable(GL_LIGHTING);
 }
 
@@ -370,8 +380,8 @@ void drawTextOverlay() {
     glBegin(GL_QUADS);
     glVertex2f(14.0f, (float)winHeight - 14.0f);
     glVertex2f(420.0f, (float)winHeight - 14.0f);
-    glVertex2f(420.0f, (float)winHeight - 92.0f);
-    glVertex2f(14.0f, (float)winHeight - 92.0f);
+    glVertex2f(420.0f, (float)winHeight - 114.0f);
+    glVertex2f(14.0f, (float)winHeight - 114.0f);
     glEnd();
 
     glBegin(GL_QUADS);
@@ -412,6 +422,11 @@ void drawTextOverlay() {
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, (float)winHeight - 80.0f, currentObject, GLUT_BITMAP_HELVETICA_12);
 
+    char animInfo[128];
+    std::snprintf(animInfo, sizeof(animInfo), "Animation (Space): %s", isPaused ? "PAUSED" : "ACTIVE");
+    glColor3f(1.0f, 0.88f, 0.55f);
+    drawBitmapText(26.0f, (float)winHeight - 102.0f, animInfo, GLUT_BITMAP_HELVETICA_12);
+
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, 80.0f, "Controls: ", GLUT_BITMAP_HELVETICA_12);
 
@@ -427,7 +442,7 @@ void drawTextOverlay() {
 
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, 20.0f,
-        "+/- or PgUp/PgDn - Scale up/down",
+        "+/- or PgUp/PgDn - Scale up/down, SPACE - Pause/Resume Anim",
         GLUT_BITMAP_HELVETICA_12);
 
     glPopMatrix();
@@ -437,6 +452,20 @@ void drawTextOverlay() {
 
     glEnable(GL_DEPTH_TEST);
     glEnable(GL_LIGHTING);
+}
+
+void idle() {
+    int nowMs = glutGet(GLUT_ELAPSED_TIME);
+    float dt = (nowMs - lastElapsedMs) / 1000.0f;
+    lastElapsedMs = nowMs;
+
+    if (dt > 0.1f) dt = 0.1f;
+
+    if (!isPaused) {
+        animTime += dt;
+    }
+
+    glutPostRedisplay();
 }
 
 void display() {
@@ -456,16 +485,22 @@ void display() {
     drawFloorPlatform();
 
     for (int i = 0; i < 3; i++) {
-        bool isActive = activeObject == 0 || activeObject == i + 1;
+        bool isActive = (activeObject == 0 || activeObject == i + 1);
+
+        float bobOffset = std::sin(animTime * 2.1f + i * 1.4f) * 0.08f;
+        float idleSpin = animTime * 18.0f;
+        float pulseScale = isActive ? (1.0f + std::sin(animTime * 4.5f) * 0.035f) : 1.0f;
 
         glPushMatrix();
-        glTranslatef(objects[i].x, objects[i].y, objects[i].z);
+        glTranslatef(objects[i].x, objects[i].y + bobOffset, objects[i].z);
 
         glRotatef(objects[i].rx, 1.0f, 0.0f, 0.0f);
-        glRotatef(objects[i].ry, 0.0f, 1.0f, 0.0f);
+        glRotatef(objects[i].ry + idleSpin, 0.0f, 1.0f, 0.0f);
         glRotatef(objects[i].rz, 0.0f, 0.0f, 1.0f);
 
-        glScalef(objects[i].scale, objects[i].scale, objects[i].scale);
+        glScalef(objects[i].scale * pulseScale,
+            objects[i].scale * pulseScale,
+            objects[i].scale * pulseScale);
 
         if (i == 0) drawBobaCup();
         else if (i == 1) drawDonut();
@@ -493,6 +528,9 @@ void reshape(int w, int h) {
 }
 
 void keyboard(unsigned char key, int x, int y) {
+    (void)x;
+    (void)y;
+
     const float moveStep = 0.15f;
     const float rotateStep = 8.0f;
     const float scaleStep = 0.05f;
@@ -558,6 +596,10 @@ void keyboard(unsigned char key, int x, int y) {
         applyScale(-scaleStep);
         break;
 
+    case ' ':
+        isPaused = !isPaused;
+        break;
+
     case 'r':
     case 'R':
         if (activeObject == 0) resetAllObjects();
@@ -573,6 +615,9 @@ void keyboard(unsigned char key, int x, int y) {
 }
 
 void specialKey(int key, int x, int y) {
+    (void)x;
+    (void)y;
+
     const float rotateStep = 8.0f;
     const float scaleStep = 0.05f;
 
@@ -640,11 +685,13 @@ int main(int argc, char** argv) {
     glutCreateWindow("BOBA-VERSE 3D - Y2K Pastel Neon World");
 
     initOpenGL();
+    lastElapsedMs = glutGet(GLUT_ELAPSED_TIME);
 
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
     glutKeyboardFunc(keyboard);
     glutSpecialFunc(specialKey);
+    glutIdleFunc(idle);
 
     glutMainLoop();
     return 0;
