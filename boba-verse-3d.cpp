@@ -60,8 +60,36 @@ Theme themes[THEME_COUNT] = {
         {0.720f, 0.480f, 0.980f},
         {0.980f, 0.880f, 0.400f}
     },
-    themes[0],
-    themes[0]
+    {
+        "Neon Cyber",
+        {0.050f, 0.035f, 0.150f},
+        {0.140f, 0.045f, 0.300f},
+        {0.140f, 0.120f, 0.320f},
+        {0.000f, 0.950f, 1.000f},
+        {1.000f, 0.180f, 0.720f},
+        {0.620f, 0.250f, 1.000f},
+        {0.000f, 1.000f, 0.920f},
+        {0.660f, 0.460f, 0.950f},
+        {0.050f, 0.920f, 1.000f},
+        {0.560f, 0.180f, 0.980f},
+        {0.000f, 0.960f, 1.000f},
+        {0.350f, 1.000f, 0.550f}
+    },
+    {
+        "Sunset",
+        {0.140f, 0.055f, 0.190f},
+        {0.320f, 0.110f, 0.240f},
+        {0.360f, 0.190f, 0.320f},
+        {1.000f, 0.650f, 0.420f},
+        {1.000f, 0.680f, 0.520f},
+        {1.000f, 0.900f, 0.600f},
+        {1.000f, 0.380f, 0.620f},
+        {0.980f, 0.780f, 0.420f},
+        {1.000f, 0.440f, 0.480f},
+        {1.000f, 0.780f, 0.360f},
+        {0.840f, 0.340f, 0.740f},
+        {0.550f, 0.950f, 1.000f}
+    }
 };
 
 bool isWireframe = false;
@@ -116,6 +144,40 @@ void applyScale(float ds) {
             if (objects[i].scale >= 2.0f) objects[i].scale = 2.0f;
         }
     }
+}
+
+void drawGradientBackground() {
+    const Theme& t = themes[currentTheme];
+
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_DEPTH_TEST);
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadIdentity();
+    glOrtho(0, winWidth, 0, winHeight, -1, 1);
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadIdentity();
+
+    glBegin(GL_QUADS);
+    glColor3f(t.bgBottom.r, t.bgBottom.g, t.bgBottom.b);
+    glVertex2f(0.0f, 0.0f);
+    glVertex2f((float)winWidth, 0.0f);
+    glColor3f(t.bgTop.r, t.bgTop.g, t.bgTop.b);
+    glVertex2f((float)winWidth, (float)winHeight);
+    glVertex2f(0.0f, (float)winHeight);
+    glEnd();
+
+    glPopMatrix();
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+
+    glEnable(GL_DEPTH_TEST);
+    glEnable(GL_LIGHTING);
 }
 
 void drawFloorPlatform() {
@@ -360,6 +422,8 @@ void drawBitmapText(float x, float y, const char* text, void* font) {
 }
 
 void drawTextOverlay() {
+    const Theme& t = themes[currentTheme];
+
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     glDisable(GL_LIGHTING);
     glDisable(GL_DEPTH_TEST);
@@ -380,8 +444,8 @@ void drawTextOverlay() {
     glBegin(GL_QUADS);
     glVertex2f(14.0f, (float)winHeight - 14.0f);
     glVertex2f(420.0f, (float)winHeight - 14.0f);
-    glVertex2f(420.0f, (float)winHeight - 114.0f);
-    glVertex2f(14.0f, (float)winHeight - 114.0f);
+    glVertex2f(420.0f, (float)winHeight - 134.0f);
+    glVertex2f(14.0f, (float)winHeight - 134.0f);
     glEnd();
 
     glBegin(GL_QUADS);
@@ -422,10 +486,16 @@ void drawTextOverlay() {
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, (float)winHeight - 80.0f, currentObject, GLUT_BITMAP_HELVETICA_12);
 
+    char themeInfo[128];
+    std::snprintf(themeInfo, sizeof(themeInfo), "Theme (F1): %s  |  Mode (F2): %s",
+        t.name, isWireframe ? "Wireframe" : "Solid");
+    glColor3f(0.65f, 0.95f, 1.0f);
+    drawBitmapText(26.0f, (float)winHeight - 102.0f, themeInfo, GLUT_BITMAP_HELVETICA_12);
+
     char animInfo[128];
     std::snprintf(animInfo, sizeof(animInfo), "Animation (Space): %s", isPaused ? "PAUSED" : "ACTIVE");
     glColor3f(1.0f, 0.88f, 0.55f);
-    drawBitmapText(26.0f, (float)winHeight - 102.0f, animInfo, GLUT_BITMAP_HELVETICA_12);
+    drawBitmapText(26.0f, (float)winHeight - 124.0f, animInfo, GLUT_BITMAP_HELVETICA_12);
 
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, 80.0f, "Controls: ", GLUT_BITMAP_HELVETICA_12);
@@ -442,7 +512,7 @@ void drawTextOverlay() {
 
     glColor3f(0.92f, 0.86f, 1.0f);
     drawBitmapText(26.0f, 20.0f,
-        "+/- or PgUp/PgDn - Scale up/down, SPACE - Pause/Resume Anim",
+        "+/- or PgUp/PgDn - Scale up/down, SPACE - Pause/Resume Anim, F1 - Change Theme, F2 - Toggle Wireframe",
         GLUT_BITMAP_HELVETICA_12);
 
     glPopMatrix();
@@ -471,6 +541,8 @@ void idle() {
 void display() {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+    drawGradientBackground();
+
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     gluLookAt(
@@ -481,6 +553,13 @@ void display() {
 
     GLfloat lightPos[] = { 2.5f, 5.0f, 4.5f, 1.0f };
     glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
+
+    if (isWireframe) {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
+    }
+    else {
+        glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    }
 
     drawFloorPlatform();
 
@@ -645,6 +724,14 @@ void specialKey(int key, int x, int y) {
     case GLUT_KEY_HOME:
         resetAllObjects();
         activeObject = -1;
+        break;
+
+    case GLUT_KEY_F1:
+        currentTheme = (currentTheme + 1) % THEME_COUNT;
+        break;
+
+    case GLUT_KEY_F2:
+        isWireframe = !isWireframe;
         break;
     }
 
